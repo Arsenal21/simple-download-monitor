@@ -94,7 +94,11 @@ class Test_IP_Geolocation extends WP_UnitTestCase {
 
 		sdm_insert_download_to_logs_table( $id );
 
-		$this->assertSame( array( '' ), $this->logged_countries( $id ) );
+		// The download is logged without a country. The plugin leaves the empty value out of the row (array_filter()),
+		// so the database saves NULL or an empty string, depending on the column definition and the SQL mode.
+		$countries = $this->logged_countries( $id );
+		$this->assertCount( 1, $countries, 'The download was not logged.' );
+		$this->assertEmpty( $countries[0] );
 		$this->assertSame( array(), $this->requests );
 	}
 
