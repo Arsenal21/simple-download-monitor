@@ -169,105 +169,156 @@ function sdm_ip_info( $ip, $purpose = 'location' ) {
 		'SA' => 'South America',
 	);
 
-	return sdm_get_ip_info_by_ipwhois($ip, $purpose, $continents );
-//	return sdm_get_ip_info_by_geoplugin($ip, $purpose, $continents );
-
-}
-
-/**
- * @param String $ip The visitors IP address.
- * @param String $purpose Name of the data to receive.
- * @param Array  $continents Available continents.
- *
- * @return array|string|null*
- */
-function sdm_get_ip_info_by_ipwhois( $ip, $purpose, $continents ) {
-	//HTTPS, so the visitor's IP address and the answer aren't sent in plain text.
-	$ipdat = @json_decode( wp_remote_retrieve_body( wp_remote_get( 'https://ipwhois.app/json/' . rawurlencode( $ip ) ) ) );
-
-	if ( @strlen( trim( $ipdat->country_code ) ) === 2 ) {
-		switch ( $purpose ) {
-			case 'location':
-				return array(
-					'city'           => @$ipdat->city,
-					'state'          => @$ipdat->region,
-					'country'        => @$ipdat->country,
-					'country_code'   => @$ipdat->country_code,
-					'continent'      => @$continents[ strtoupper( $ipdat->continent_code ) ],
-					'continent_code' => @$ipdat->continent_code,
-				);
-			case 'address':
-				$address = array( $ipdat->country );
-				if ( @strlen( $ipdat->region ) >= 1 ) {
-					$address[] = $ipdat->region;
-				}
-				if ( @strlen( $ipdat->city ) >= 1 ) {
-					$address[] = $ipdat->city;
-				}
-
-				return implode( ', ', array_reverse( $address ) );
-			case 'city':
-				return @$ipdat->city;
-			case 'state':
-				return @$ipdat->region;
-			case 'region':
-				return @$ipdat->region;
-			case 'country':
-				return @$ipdat->country;
-			case 'countrycode':
-				return @$ipdat->country_code;
-		}
+	$data = sdm_get_ip_geo_data( $ip );
+	if ( empty( $data ) ) {
+		return null;
 	}
 
-	// Either no info found or invalid $purpose.
+	switch ( $purpose ) {
+		case 'location':
+			$continent_code = strtoupper( $data['continent_code'] );
+			return array(
+				'city'           => $data['city'],
+				'state'          => $data['region'],
+				'country'        => $data['country'],
+				'country_code'   => $data['country_code'],
+				'continent'      => isset( $continents[ $continent_code ] ) ? $continents[ $continent_code ] : null,
+				'continent_code' => $data['continent_code'],
+			);
+		case 'address':
+			$address = array( $data['country'] );
+			if ( strlen( $data['region'] ) >= 1 ) {
+				$address[] = $data['region'];
+			}
+			if ( strlen( $data['city'] ) >= 1 ) {
+				$address[] = $data['city'];
+			}
+			return implode( ', ', array_reverse( $address ) );
+		case 'city':
+			return $data['city'];
+		case 'state':
+		case 'region':
+			return $data['region'];
+		case 'country':
+			return $data['country'];
+		case 'countrycode':
+			return $data['country_code'];
+	}
+
+	// Invalid $purpose.
 	return null;
 }
 
 /**
- * @param String $ip The visitors IP address.
- * @param String $purpose Name of the data to receive.
- * @param Array  $continents Available continents.
+ * Returns normalized geolocation data for an IP address, using a transient cache.
  *
- * @return array|string|null*
+ * Successful lookups are cached for 7 days and failed lookups for 1 hour.
+ *
+ * @param string $ip The visitor's IP address.
+ *
+ * @return array|null Array with city, region, country, country_code and continent_code keys. Null when the lookup fails.
  */
-function sdm_get_ip_info_by_geoplugin( $ip, $purpose, $continents ) {
-	$ipdat = @json_decode( wp_remote_retrieve_body( wp_remote_get( 'http://www.geoplugin.net/json.gp?ip=' . $ip ) ) );
-
-	if ( @strlen( trim( $ipdat->geoplugin_countryCode ) ) === 2 ) {
-		switch ( $purpose ) {
-			case 'location':
-				return array(
-					'city'           => @$ipdat->geoplugin_city,
-					'state'          => @$ipdat->geoplugin_regionName,
-					'country'        => @$ipdat->geoplugin_countryName,
-					'country_code'   => @$ipdat->geoplugin_countryCode,
-					'continent'      => @$continents[ strtoupper( $ipdat->geoplugin_continentCode ) ],
-					'continent_code' => @$ipdat->geoplugin_continentCode,
-				);
-			case 'address':
-				$address = array( $ipdat->geoplugin_countryName );
-				if ( @strlen( $ipdat->geoplugin_regionName ) >= 1 ) {
-					$address[] = $ipdat->geoplugin_regionName;
-				}
-				if ( @strlen( $ipdat->geoplugin_city ) >= 1 ) {
-					$address[] = $ipdat->geoplugin_city;
-				}
-				return implode( ', ', array_reverse( $address ) );
-			case 'city':
-				return @$ipdat->geoplugin_city;
-			case 'state':
-				return @$ipdat->geoplugin_regionName;
-			case 'region':
-				return @$ipdat->geoplugin_regionName;
-			case 'country':
-				return @$ipdat->geoplugin_countryName;
-			case 'countrycode':
-				return @$ipdat->geoplugin_countryCode;
-		}
+function sdm_get_ip_geo_data( $ip ) {
+	if ( empty( $ip ) || ! is_string( $ip ) ) {
+		return null;
 	}
 
-	// Either no info found or invalid $purpose.
-	return null;
+	$cache_key = 'sdm_ipgeo_' . md5( $ip );
+	$cached    = get_transient( $cache_key );
+	if ( is_array( $cached ) ) {
+		return $cached;
+	}
+	if ( 'fail' === $cached ) {
+		return null;
+	}
+
+	/**
+	 * Filters the geolocation data for an IP address before the built-in remote lookup (ipwho.is) is made.
+	 * Return an array with city, region, country, country_code (2 letters) and continent_code keys from your own provider
+	 * (for example, a local database) to skip the remote lookup, so the visitor's IP address isn't sent to ipwho.is.
+	 *
+	 * @param array|null $data Null by default.
+	 * @param string     $ip   The IP address.
+	 */
+	$data = apply_filters( 'sdm_ip_info', null, $ip );
+	$data = is_array( $data ) ? sdm_normalize_ip_geo_data( $data ) : null;
+
+	if ( null === $data ) {
+		$data = sdm_get_ip_info_by_ipwho_is( $ip );
+	}
+
+	if ( null === $data ) {
+		set_transient( $cache_key, 'fail', HOUR_IN_SECONDS );
+	} else {
+		set_transient( $cache_key, $data, 7 * DAY_IN_SECONDS );
+	}
+
+	return $data;
+}
+
+/**
+ * Makes sure the geolocation data has all the expected string keys and a valid 2-letter country code.
+ *
+ * @param array $data Raw geolocation data.
+ *
+ * @return array|null
+ */
+function sdm_normalize_ip_geo_data( $data ) {
+	$keys   = array( 'city', 'region', 'country', 'country_code', 'continent_code' );
+	$result = array();
+	foreach ( $keys as $key ) {
+		$result[ $key ] = isset( $data[ $key ] ) && is_scalar( $data[ $key ] ) ? trim( (string) $data[ $key ] ) : '';
+	}
+
+	if ( 2 !== strlen( $result['country_code'] ) ) {
+		return null;
+	}
+
+	return $result;
+}
+
+/**
+ * Looks up an IP address using the ipwho.is service.
+ *
+ * @param string $ip The visitor's IP address.
+ *
+ * @return array|null Normalized geolocation data or null on failure.
+ */
+function sdm_get_ip_info_by_ipwho_is( $ip ) {
+	$url      = 'https://ipwho.is/' . rawurlencode( $ip );
+	$response = wp_remote_get( $url, array( 'timeout' => 3 ) );
+
+	if ( is_wp_error( $response ) ) {
+		SDM_Debug::log( 'IP geolocation lookup failed. Provider: ipwho.is. Error: ' . $response->get_error_message(), false );
+		return null;
+	}
+
+	$code = (int) wp_remote_retrieve_response_code( $response );
+	if ( 429 === $code ) {
+		SDM_Debug::log( 'IP geolocation lookup failed. Provider: ipwho.is. HTTP code: 429 (rate limit exceeded).', false );
+		return null;
+	}
+	if ( 200 !== $code ) {
+		SDM_Debug::log( 'IP geolocation lookup failed. Provider: ipwho.is. HTTP code: ' . $code, false );
+		return null;
+	}
+
+	$ipdat = json_decode( wp_remote_retrieve_body( $response ), true );
+	if ( ! is_array( $ipdat ) || empty( $ipdat['success'] ) || empty( $ipdat['country_code'] ) ) {
+		$message = ( is_array( $ipdat ) && isset( $ipdat['message'] ) && is_string( $ipdat['message'] ) ) ? $ipdat['message'] : 'invalid or incomplete response';
+		SDM_Debug::log( 'IP geolocation lookup failed. Provider: ipwho.is. Message: ' . $message, false );
+		return null;
+	}
+
+	return sdm_normalize_ip_geo_data(
+		array(
+			'city'           => isset( $ipdat['city'] ) ? $ipdat['city'] : '',
+			'region'         => isset( $ipdat['region'] ) ? $ipdat['region'] : '',
+			'country'        => isset( $ipdat['country'] ) ? $ipdat['country'] : '',
+			'country_code'   => $ipdat['country_code'],
+			'continent_code' => isset( $ipdat['continent_code'] ) ? $ipdat['continent_code'] : '',
+		)
+	);
 }
 
 /*
