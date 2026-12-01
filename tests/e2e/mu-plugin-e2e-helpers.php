@@ -2,9 +2,10 @@
 /**
  * Endpoint tests only (installed as a must-use plugin on the GitHub Actions test site, never on a real site).
  *
- * - Answers the visitor country lookup that the plugin makes for every logged download (sdm_ip_info() calls https://ipwhois.app/json/<ip>)
- *   with a fixed answer (United States), so the tests don't depend on that service and can check the logged country.
- *   Only an HTTPS lookup is answered (a plain HTTP one is blocked, so the logged country would be empty and the tests would fail).
+ * - Answers the visitor country lookup that the plugin makes for a logged download (sdm_ip_info() calls https://ipwho.is/<ip>,
+ *   but not for a private IP address like 127.0.0.1) with a fixed answer (United States), so the tests don't depend on that
+ *   service and can check the logged country. Only an HTTPS lookup is answered (a plain HTTP one is blocked, so the logged
+ *   country would be empty and the tests would fail).
  * - Answers the reCAPTCHA verification (https://www.google.com/recaptcha/api/siteverify): the token "e2e-valid-token" with the
  *   secret key "e2e-secret&key" (it has a "&", so it must be sent encoded) is valid, any other token isn't, and the token
  *   "e2e-network-error" is a failed request (as if Google can't be reached).
@@ -17,11 +18,12 @@ add_filter(
 	function ( $pre, $args, $url ) {
 		$host = strtolower( (string) wp_parse_url( $url, PHP_URL_HOST ) );
 
-		if ( 'ipwhois.app' === $host && 'https' === strtolower( (string) wp_parse_url( $url, PHP_URL_SCHEME ) ) ) {
+		if ( 'ipwho.is' === $host && 'https' === strtolower( (string) wp_parse_url( $url, PHP_URL_SCHEME ) ) ) {
 			return array(
 				'headers'  => array( 'content-type' => 'application/json' ),
 				'body'     => wp_json_encode(
 					array(
+						'success'        => true,
 						'country_code'   => 'US',
 						'country'        => 'United States',
 						'region'         => 'California',

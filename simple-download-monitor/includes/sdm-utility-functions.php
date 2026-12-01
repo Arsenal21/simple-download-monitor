@@ -244,6 +244,11 @@ function sdm_get_ip_geo_data( $ip ) {
 	$data = is_array( $data ) ? sdm_normalize_ip_geo_data( $data ) : null;
 
 	if ( null === $data ) {
+		// A private or reserved IP address (localhost, a local network) can't be located by the remote service:
+		// don't send it, cache it or log a failure for it. (The filter above can still answer for these addresses.)
+		if ( false === filter_var( $ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE ) ) {
+			return null;
+		}
 		$data = sdm_get_ip_info_by_ipwho_is( $ip );
 	}
 

@@ -33,15 +33,16 @@ The test files must stay PHP 7.4-compatible (the oldest PHP version in the workf
 The site is set up with WP-CLI and runs with `php -S` (the PHP built-in web server, so `.htaccess` files are not used).
 [e2e/setup-site.php](e2e/setup-site.php) creates the test files, a subscriber and the download items. The file URLs are saved
 directly in the post meta (like values saved by an older version), so the download request handler's own checks are tested.
-[e2e/mu-plugin-e2e-helpers.php](e2e/mu-plugin-e2e-helpers.php) answers the visitor country lookup (the plugin calls `https://ipwhois.app`
-for every logged download; only an HTTPS lookup is answered) with "United States", answers the reCAPTCHA verification
+[e2e/mu-plugin-e2e-helpers.php](e2e/mu-plugin-e2e-helpers.php) answers the visitor country lookup (the plugin calls `https://ipwho.is`
+for a logged download, but not for a private IP address like 127.0.0.1; only an HTTPS lookup is answered) with "United States", answers the reCAPTCHA verification
 (the token `e2e-valid-token` with the secret key `e2e-secret&key` is valid; `e2e-network-error` is a failed request),
 and blocks every other request to an outside site.
 The site is in `/tmp/e2e-site`, and a "canary" file is in `/tmp`, outside the web root: only a path traversal through the plugin could read it.
 
 **Downloads**
 - A download redirects to the file URL (the file isn't in the response) and is logged with the title, file URL, IP address, country,
-  "Not Logged In", User-Agent and referrer.
+  "Not Logged In", User-Agent and referrer. (The request sends a public IP address in `X-Real-IP`: the test requests come from
+  127.0.0.1, which isn't looked up.) A download from 127.0.0.1 is logged without a country.
 - PHP dispatch sends the file as an attachment with its file name; a file on another site is redirected to.
 - A file in the protected folder (`uploads/sdm-uploads`) is sent by the plugin, without a redirect (the URL isn't shown), and logged.
 
@@ -169,6 +170,17 @@ The WordPress test library skips the `ajax` test group, so the handler is called
 - Reset Debug Log replaces the log content.
 - Both are refused with a wrong nonce, and for a user without the plugin's admin permission (even with a valid nonce).
 
+**Visitor country lookup** (test-ip-geolocation.php, `sdm_ip_info()`). Country names were missing from the logs (the old service,
+ipwhois.app, rate-limited its free use with HTTP 429 and the failure was ignored); fixed in 4.1.7. The requests are answered by the test.
+- The lookup is `https://ipwho.is/<ip>` with a 3-second timeout; the values for each `$purpose` (location, address, city, state,
+  region, country, countrycode) are the same as before; missing values are empty strings.
+- A result is cached for 7 days (a second download from the same IP address sends no request); a failure is cached for 1 hour,
+  then tried again.
+- A failure (HTTP 429, another HTTP error, `success: false`, no country code, not JSON, a failed request) returns no country and is
+  written to the debug log with the provider and the reason, without the visitor's IP address.
+- A private or reserved IP address (localhost, a local network) and an empty value are not looked up, cached or logged; IPv6 works.
+- The `sdm_ip_info` filter replaces the remote lookup (also for a private IP address); invalid filter data falls back to ipwho.is.
+
 **Other shortcodes** (test-more-shortcodes.php)
 - `[sdm_download_counter]`: no ID (error), the count with the offset, "Download" for one, `id="all"`.
 - `[sdm_show_dl_from_category]`: no category or both slug and ID (errors), by slug and by ID (only published items of the category),
@@ -208,7 +220,7 @@ Fixed while adding the tests:
 
 Fixed in Phase D:
 - The visitor country lookup used plain HTTP (`http://ipwhois.app`), so the visitor's IP address and the answer were sent unencrypted.
-  It uses HTTPS now (and the IP address is URL-encoded).
+  It uses HTTPS now (and the IP address is URL-encoded). Later in 4.1.7 it was moved to `https://ipwho.is` (see "Visitor country lookup").
 - reCAPTCHA: when Google couldn't be reached, the download request was a PHP fatal error (the failed request was read as an array);
   the secret key and the token were added to the verification URL without encoding. The verification is a POST request now, and
   a failed request is a failed verification (written to the debug log). The "Back" link of the error page is escaped.

@@ -271,18 +271,26 @@ function run_basic_download_tests( $ids, $contents, $urls ) {
 	echo "--- Downloads ---\n";
 	set_plugin_settings();
 
-	$before   = log_count( $ids['redirect'] );
-	$response = download( $ids['redirect'], array(), array( 'Referer: http://127.0.0.1:8080/downloads-page/' ) );
+	//The test requests come from 127.0.0.1, a private IP address that the country lookup skips. The plugin reads the
+	//X-Real-IP header first (a proxy sends it), so this request has a public IP address. The lookup is answered by the
+	//must-use plugin, so nothing is sent to the lookup service.
+	$public_ip = '8.8.8.8';
+	$before    = log_count( $ids['redirect'] );
+	$response  = download( $ids['redirect'], array(), array( 'Referer: http://127.0.0.1:8080/downloads-page/', 'X-Real-IP: ' . $public_ip ) );
 	check( 'A download redirects to the file URL', is_redirect_to( $response, $urls['public'] ), response_text( $response ) );
 	check( 'The redirect response does not contain the file content', ! contains( $response['body'], $contents['public'] ), response_text( $response ) );
 	check( 'The download is added to the download log', log_count( $ids['redirect'] ) === $before + 1 );
 	$entry = last_log_entry( $ids['redirect'] );
 	if ( $entry ) {
 		check( 'The log entry has the download title and the file URL', 'E2E Redirect' === $entry['post_title'] && $urls['public'] === $entry['file_url'], json_encode( $entry ) );
-		check( 'The log entry has the IP address and the country (from the country lookup)', '127.0.0.1' === $entry['visitor_ip'] && 'United States' === $entry['visitor_country'], json_encode( $entry ) );
+		check( 'The log entry has the IP address and the country (from the country lookup)', $public_ip === $entry['visitor_ip'] && 'United States' === $entry['visitor_country'], json_encode( $entry ) );
 		check( 'The log entry has "Not Logged In" for a visitor', 'Not Logged In' === $entry['visitor_name'], json_encode( $entry ) );
 		check( 'The log entry has the User-Agent and the referrer', E2E_USER_AGENT === $entry['user_agent'] && 'http://127.0.0.1:8080/downloads-page/' === $entry['referrer_url'], json_encode( $entry ) );
 	}
+
+	download( $ids['redirect'] );
+	$entry = last_log_entry( $ids['redirect'] );
+	check( 'A download from a private IP address (127.0.0.1) is logged without a country (no lookup)', $entry && '127.0.0.1' === $entry['visitor_ip'] && '' === $entry['visitor_country'], json_encode( $entry ) );
 
 	$before   = log_count( $ids['dispatch'] );
 	$response = download( $ids['dispatch'] );
