@@ -3,8 +3,8 @@ Contributors: Tips and Tricks HQ, Ruhul Amin, josh401, mbrsolution, alexanderfox
 Donate link: https://www.tipsandtricks-hq.com
 Tags: download, downloads, count, counter, tracker
 Requires at least: 6.0
-Tested up to: 7.1
-Stable tag: 4.1.6
+Tested up to: 7.2
+Stable tag: 4.1.7
 License: GPLv2 or later
 
 Easily manage downloadable files and monitor downloads of your digital files from your WordPress site.
@@ -136,11 +136,6 @@ Example Shortcode Usage:
 
 You can check the download stats from the "Downloads->Logs" interface. It shows the number of downloads for each files, IP address of the user who downloaded it, date and time of the download.
 
-== 3rd Party or External Libraries/Services ==
-
-The plugin uses the Google Charts library to show the download count charts in the admin interface (if you use the stats menu of the plugin). You can see more details about this library at the following URL:
-https://developers.google.com/chart/
-
 == Detailed Usage Documentation ==
 
 View more usage instructions on the [Download Monitor Plugin](https://simple-download-monitor.com/) page.
@@ -150,6 +145,36 @@ View more usage instructions on the [Download Monitor Plugin](https://simple-dow
 https://github.com/Arsenal21/simple-download-monitor
 
 If you need extra action hooks or filters for this plugin then let us know.
+
+== 3rd Party or External Libraries/Services ==
+
+This plugin connects to the following external services. No data is sent to them except as described below.
+
+**ipwho.is (visitor country lookup for the download logs)**
+
+When a visitor requests a download, the plugin sends the visitor's IP address to the ipwho.is API to find the visitor's country, which is saved in the download log. The result is cached on your site for 7 days, so repeat downloads from the same IP address don't send it again.
+
+* The IP address is not sent when the "Do Not Capture IP Address" option is enabled in the plugin settings, or when it is a private or local network IP address (for example, 127.0.0.1 or 192.168.x.x).
+* Developers can use the "sdm_ip_info" filter to look up the country with their own provider instead (for example, a local database), so the IP address isn't sent to ipwho.is.
+* Service: https://ipwhois.io/
+* Terms of Service: https://ipwhois.io/terms
+* Privacy Policy: https://ipwhois.io/privacy
+
+**Google reCAPTCHA (only when enabled in the plugin's Advanced Settings)**
+
+When reCAPTCHA is enabled, your site loads the reCAPTCHA script from Google (with reCAPTCHA v2 on every front-end page, with reCAPTCHA v3 on pages with a download button), which collects information from the visitor's browser to check that the visitor is human. When a download is requested, the plugin sends the reCAPTCHA response token and your secret key to Google's verification API.
+
+* Service: https://developers.google.com/recaptcha
+* Terms of Service: https://policies.google.com/terms
+* Privacy Policy: https://policies.google.com/privacy
+
+**Google Charts (admin Stats page only)**
+
+The plugin's Stats page in the WordPress admin loads the Google Charts library from Google to draw the download charts. The chart data (download counts by date and by country) is drawn in the admin's browser. If you enter a Google Maps API key in the plugin's Advanced Settings, it is used by the "Downloads by country" chart. Site visitors are not affected.
+
+* Service: https://developers.google.com/chart
+* Terms of Service: https://developers.google.com/chart/terms
+* Privacy Policy: https://policies.google.com/privacy
 
 == Installation ==
 
@@ -201,7 +226,7 @@ Yes
 
 == Changelog ==
 
-= WIP 4.1.7 =
+= 4.1.7 =
 - Fixed missing country names in the download logs. The country lookup now uses ipwho.is over HTTPS (so the visitor's IP address is no longer sent unencrypted), caches results, skips private and local network IP addresses, logs failures to the debug log, and can be customized with the "sdm_ip_info" filter.
 - The values shown in the download logs table (such as the country, user agent and referrer) are now escaped.
 - The logs table search now treats "%" and "_" as normal characters and works with search terms that contain quotes.
