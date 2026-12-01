@@ -65,6 +65,12 @@ The site is in `/tmp/e2e-site`, and a "canary" file is in `/tmp`, outside the we
   "Log unique IP", a bot with "Do Not Count Downloads from Bots" (a browser is still logged).
 - "Do not capture" IP address (and country), User-Agent and referrer: saved empty.
 
+**Country lookup only for logged downloads** (the lookup ran before the plugin decided whether to log the download, so the
+visitor's IP address was sent even for a download that wasn't logged)
+- No lookup (no cache entry for the IP address) for `sdm_ignore_logging=1`, an item with logging turned off, a bot that isn't logged,
+  a refused download (the visitor must log in), and with the download logs turned off; a logged download is looked up and saved
+  with the country. Each check uses its own public IP address in `X-Real-IP`.
+
 **Files that PHP dispatch doesn't send**
 - A hidden file, a file without an extension, a `.bak` file (default list) and a `.phtml` file (always blocked) are redirected to, not sent.
 - In the protected folder, a `.phtml` file and a hidden file show an error and aren't sent.
@@ -180,6 +186,9 @@ ipwhois.app, rate-limited its free use with HTTP 429 and the failure was ignored
   written to the debug log with the provider and the reason, without the visitor's IP address.
 - A private or reserved IP address (localhost, a local network) and an empty value are not looked up, cached or logged; IPv6 works.
 - The `sdm_ip_info` filter replaces the remote lookup (also for a private IP address); invalid filter data falls back to ipwho.is.
+- `sdm_insert_download_to_logs_table()` (used by add-ons): a logged download is saved with the country; no lookup when the download
+  isn't logged (logs off, item logging off, a bot) or with "Do Not Capture IP Address"; "Log unique IP" logs only the first download
+  (its query is a prepared query now).
 
 **Other shortcodes** (test-more-shortcodes.php)
 - `[sdm_download_counter]`: no ID (error), the count with the offset, "Download" for one, `id="all"`.

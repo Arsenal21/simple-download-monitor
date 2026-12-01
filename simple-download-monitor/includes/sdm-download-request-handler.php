@@ -78,7 +78,6 @@ function handle_sdm_download_via_direct_post() {
 		}
 
 		$date_time = current_time( 'mysql' );
-		$visitor_country = ! empty( $ipaddress ) ? sdm_ip_info( $ipaddress, 'country' ) : '';
 
 		$visitor_name = sdm_get_logged_in_user();
 
@@ -154,6 +153,10 @@ function handle_sdm_download_via_direct_post() {
 
 		if ( $dl_logging_needed ) {
 			// We need to log this download.
+			// The country is looked up only now: the visitor's IP address isn't sent to the lookup service for a download
+			// that isn't logged (a refused download, a bot, a repeat download with "Log unique IP", logging turned off).
+			$visitor_country = ! empty( $ipaddress ) ? sdm_ip_info( $ipaddress, 'country' ) : '';
+
 			$table = $wpdb->prefix . 'sdm_downloads';
 			$data  = array(
 				'post_id'         => $download_id,

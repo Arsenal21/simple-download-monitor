@@ -252,6 +252,14 @@ function log_count( $download_id ) {
 	return (int) db_value( "SELECT COUNT(*) FROM {$prefix}sdm_downloads WHERE post_id = ?", 'i', array( $download_id ) );
 }
 
+/**
+ * True if the plugin looked up the country of this IP address: the lookup caches its result (or its failure) in a transient.
+ */
+function country_was_looked_up( $ip ) {
+	global $prefix;
+	return null !== db_value( "SELECT option_value FROM {$prefix}options WHERE option_name = ?", 's', array( '_transient_sdm_ipgeo_' . md5( $ip ) ) );
+}
+
 /** The newest download log entry of the item. */
 function last_log_entry( $download_id ) {
 	global $prefix;
@@ -453,6 +461,43 @@ function run_logging_option_tests( $ids ) {
 	set_plugin_settings();
 }
 
+/**
+ * The visitor's IP address is sent to the country lookup service only for a download that is logged.
+ * Each check uses a new public IP address (sent in X-Real-IP), so the lookup cache of another check doesn't count.
+ */
+function run_country_lookup_tests( $ids ) {
+	echo "--- Country lookup only for logged downloads ---\n";
+	$id = $ids['redirect'];
+
+	set_plugin_settings();
+	download( $id, array( 'sdm_ignore_logging' => 1 ), array( 'X-Real-IP: 9.9.9.1' ) );
+	check( 'The country is not looked up for a download with sdm_ignore_logging=1', ! country_was_looked_up( '9.9.9.1' ) );
+
+	download( $ids['no_log'], array(), array( 'X-Real-IP: 9.9.9.2' ) );
+	check( 'The country is not looked up for an item with logging turned off', ! country_was_looked_up( '9.9.9.2' ) );
+
+	set_plugin_settings( array( 'admin_dont_log_bots' => 'on' ) );
+	download( $id, array(), array( 'X-Real-IP: 9.9.9.3' ), 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)' );
+	check( 'The country is not looked up for a bot that is not logged', ! country_was_looked_up( '9.9.9.3' ) );
+
+	set_plugin_settings( array( 'only_logged_in_can_download' => 'on' ) );
+	download( $id, array(), array( 'X-Real-IP: 9.9.9.4' ) );
+	check( 'The country is not looked up for a refused download (the visitor must log in)', ! country_was_looked_up( '9.9.9.4' ) );
+
+	set_plugin_settings( array( 'admin_no_logs' => 'on' ) );
+	download( $id, array(), array( 'X-Real-IP: 9.9.9.5' ) );
+	check( 'The country is not looked up when the download logs are turned off', ! country_was_looked_up( '9.9.9.5' ) );
+
+	set_plugin_settings();
+	download( $id, array(), array( 'X-Real-IP: 9.9.9.6' ) );
+	$entry = last_log_entry( $id );
+	check(
+		'The country is looked up and saved for a logged download',
+		country_was_looked_up( '9.9.9.6' ) && $entry && '9.9.9.6' === $entry['visitor_ip'] && 'United States' === $entry['visitor_country'],
+		json_encode( $entry )
+	);
+}
+
 function run_file_check_tests( $ids, $contents, $urls ) {
 	echo "--- Files that PHP dispatch doesn't send ---\n";
 	set_plugin_settings();
@@ -622,6 +667,7 @@ run_availability_tests( $ids, $urls );
 run_password_tests( $ids, $urls );
 run_logged_in_only_tests( $ids, $urls );
 run_logging_option_tests( $ids );
+run_country_lookup_tests( $ids );
 run_file_check_tests( $ids, $contents, $urls );
 run_path_traversal_tests( $ids, $contents, $urls );
 run_recaptcha_tests( $ids, $urls );

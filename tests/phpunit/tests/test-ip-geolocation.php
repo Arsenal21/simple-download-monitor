@@ -24,11 +24,78 @@ class Test_IP_Geolocation extends WP_UnitTestCase {
 		update_option( 'sdm_downloads_options', array( 'enable_debug' => 'on' ) );
 	}
 
+	/** $_SERVER before the test (the logging tests set the visitor's IP address). */
+	private $server_backup = array();
+
 	public function tear_down() {
 		remove_filter( 'pre_http_request', array( $this, 'answer_request' ), 10 );
 		remove_all_filters( 'sdm_ip_info' );
 		SDM_Debug::delete_log_file();
+		if ( $this->server_backup ) {
+			$_SERVER = $this->server_backup;
+		}
 		parent::tear_down();
+	}
+
+	// ---------------------------------------------------------------------------------------------
+	// sdm_insert_download_to_logs_table() (used by add-ons, for example Squeeze Form): the country is looked up
+	// only for a download that is logged. (The download request handler is tested by the endpoint tests.)
+	// ---------------------------------------------------------------------------------------------
+
+	public function test_a_logged_download_is_saved_with_the_country() {
+		$id = $this->visit_from( '8.8.8.8' );
+
+		sdm_insert_download_to_logs_table( $id );
+
+		$this->assertSame( array( 'Canada' ), $this->logged_countries( $id ) );
+		$this->assertCount( 1, $this->requests );
+	}
+
+	/**
+	 * @dataProvider data_downloads_that_are_not_logged
+	 */
+	public function test_the_country_is_not_looked_up_for_a_download_that_is_not_logged( $settings, $item_meta, $user_agent ) {
+		update_option( 'sdm_downloads_options', array_merge( array( 'enable_debug' => 'on' ), $settings ) );
+		$id = $this->visit_from( '8.8.8.8', $item_meta );
+		if ( null !== $user_agent ) {
+			$_SERVER['HTTP_USER_AGENT'] = $user_agent;
+		}
+
+		sdm_insert_download_to_logs_table( $id );
+
+		$this->assertSame( array(), $this->logged_countries( $id ), 'The download was logged.' );
+		$this->assertSame( array(), $this->requests, 'The IP address was sent to the lookup service.' );
+	}
+
+	public static function data_downloads_that_are_not_logged() {
+		return array(
+			'download logs turned off' => array( array( 'admin_no_logs' => 'on' ), array(), null ),
+			'item logging turned off'  => array( array(), array( 'sdm_item_no_log' => 'on' ), null ),
+			'bot'                      => array( array( 'admin_dont_log_bots' => 'on' ), array(), 'Mozilla/5.0 (compatible; Googlebot/2.1)' ),
+		);
+	}
+
+	/**
+	 * "Log unique IP": the second download from the same IP address isn't logged. (Its query is a prepared query now.)
+	 */
+	public function test_only_the_first_download_from_an_ip_address_is_logged_with_log_unique_ip() {
+		update_option( 'sdm_downloads_options', array( 'enable_debug' => 'on', 'admin_log_unique' => 'on' ) );
+		$id = $this->visit_from( '8.8.8.8' );
+
+		sdm_insert_download_to_logs_table( $id );
+		sdm_insert_download_to_logs_table( $id );
+
+		$this->assertSame( array( 'Canada' ), $this->logged_countries( $id ) );
+	}
+
+	public function test_no_ip_address_and_no_lookup_with_do_not_capture_ip() {
+		update_option( 'sdm_downloads_options', array( 'enable_debug' => 'on', 'admin_do_not_capture_ip' => 'on' ) );
+		$id = $this->visit_from( '8.8.8.8' );
+
+		sdm_insert_download_to_logs_table( $id );
+
+		$this->assertSame( array( '' ), $this->logged_countries( $id ) );
+		$this->assertSame( array(), $this->requests );
 	}
 
 	public function test_the_country_is_looked_up_with_ipwho_is_over_https() {
@@ -237,6 +304,31 @@ class Test_IP_Geolocation extends WP_UnitTestCase {
 	// ---------------------------------------------------------------------------------------------
 	// Helpers
 	// ---------------------------------------------------------------------------------------------
+
+	/**
+	 * Creates a download item and makes the request come from this IP address (with a browser User-Agent).
+	 */
+	private function visit_from( $ip, $item_meta = array() ) {
+		$this->server_backup = $_SERVER;
+		foreach ( array( 'HTTP_X_REAL_IP', 'HTTP_X_FORWARDED_FOR', 'HTTP_CLIENT_IP', 'HTTP_X_FORWARDED', 'HTTP_X_CLUSTER_CLIENT_IP', 'HTTP_FORWARDED_FOR', 'HTTP_FORWARDED' ) as $header ) {
+			unset( $_SERVER[ $header ] );
+		}
+		$_SERVER['REMOTE_ADDR']     = $ip;
+		$_SERVER['HTTP_USER_AGENT'] = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/120.0';
+
+		$id = self::factory()->post->create( array( 'post_type' => 'sdm_downloads' ) );
+		update_post_meta( $id, 'sdm_upload', 'https://example.org/wp-content/uploads/file.zip' );
+		foreach ( $item_meta as $key => $value ) {
+			update_post_meta( $id, $key, $value );
+		}
+		return $id;
+	}
+
+	/** The countries of the item's log entries. */
+	private function logged_countries( $post_id ) {
+		global $wpdb;
+		return $wpdb->get_col( $wpdb->prepare( 'SELECT visitor_country FROM ' . $wpdb->prefix . 'sdm_downloads WHERE post_id = %d ORDER BY id', $post_id ) );
+	}
 
 	public function answer_request( $pre, $args, $url ) {
 		$this->requests[] = $url;

@@ -571,8 +571,7 @@ function sdm_insert_download_to_logs_table( $download_id ) {
 		}
 	}
 
-	$date_time       = current_time( 'mysql' );
-	$visitor_country = ! empty( $ipaddress ) ? sdm_ip_info( $ipaddress, 'country' ) : '';
+	$date_time = current_time( 'mysql' );
 
 	$visitor_name = sdm_get_logged_in_user();
 	$visitor_name = ( $visitor_name === false ) ? __( 'Not Logged In', 'simple-download-monitor' ) : $visitor_name;
@@ -596,7 +595,7 @@ function sdm_insert_download_to_logs_table( $download_id ) {
 
 	// Check if we are only logging unique ips
 	if ( $unique_ips === true ) {
-			$check_ip = $wpdb->get_results( 'SELECT * FROM ' . $wpdb->prefix . 'sdm_downloads WHERE post_id="' . $download_id . '" AND visitor_ip = "' . $ipaddress . '"' );
+			$check_ip = $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM ' . $wpdb->prefix . 'sdm_downloads WHERE post_id = %d AND visitor_ip = %s', $download_id, $ipaddress ) );
 
 			//This IP is already logged for this download item. No need to log it again.
 		if ( $check_ip ) {
@@ -615,6 +614,9 @@ function sdm_insert_download_to_logs_table( $download_id ) {
 
 	if ( $dl_logging_needed ) {
 			// We need to log this download.
+			// The country is looked up only for a download that is logged (see the download request handler).
+			$visitor_country = ! empty( $ipaddress ) ? sdm_ip_info( $ipaddress, 'country' ) : '';
+
 			$table = $wpdb->prefix . 'sdm_downloads';
 			$data  = array(
 				'post_id'         => $download_id,

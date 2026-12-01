@@ -152,9 +152,9 @@ This plugin connects to the following external services. No data is sent to them
 
 **ipwho.is (visitor country lookup for the download logs)**
 
-When a visitor requests a download, the plugin sends the visitor's IP address to the ipwho.is API to find the visitor's country, which is saved in the download log. The result is cached on your site for 7 days, so repeat downloads from the same IP address don't send it again.
+When a download is logged, the plugin sends the visitor's IP address to the ipwho.is API to find the visitor's country, which is saved in the download log. The result is cached on your site for 7 days, so repeat downloads from the same IP address don't send it again.
 
-* The IP address is not sent when the "Do Not Capture IP Address" option is enabled in the plugin settings, or when it is a private or local network IP address (for example, 127.0.0.1 or 192.168.x.x).
+* The IP address is not sent when the "Do Not Capture IP Address" option is enabled in the plugin settings, when it is a private or local network IP address (for example, 127.0.0.1 or 192.168.x.x), or when the download isn't logged (for example, when the download logs are turned off, for bots with "Do Not Count Downloads from Bots", or when the download is refused).
 * Developers can use the "sdm_ip_info" filter to look up the country with their own provider instead (for example, a local database), so the IP address isn't sent to ipwho.is.
 * Service: https://ipwhois.io/
 * Terms of Service: https://ipwhois.io/terms
@@ -227,7 +227,7 @@ Yes
 == Changelog ==
 
 = 4.1.7 =
-- Fixed missing country names in the download logs. The country lookup now uses ipwho.is over HTTPS (so the visitor's IP address is no longer sent unencrypted), caches results, skips private and local network IP addresses, logs failures to the debug log, and can be customized with the "sdm_ip_info" filter.
+- Fixed missing country names in the download logs. The country lookup now uses ipwho.is over HTTPS (so the visitor's IP address is no longer sent unencrypted), caches results, is only done for downloads that are logged, skips private and local network IP addresses, logs failures to the debug log, and can be customized with the "sdm_ip_info" filter.
 - The values shown in the download logs table (such as the country, user agent and referrer) are now escaped.
 - The logs table search now treats "%" and "_" as normal characters and works with search terms that contain quotes.
 - The reCAPTCHA verification no longer causes a PHP fatal error when Google's verification service can't be reached. The verification request now sends the keys correctly encoded.
