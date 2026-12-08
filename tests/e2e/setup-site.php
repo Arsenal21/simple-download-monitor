@@ -101,6 +101,9 @@ $ids = array(
 	'external_dispatch'           => sdm_e2e_item( 'E2E External File', $urls['external'], $dispatch ),
 	'protected'                   => sdm_e2e_item( 'E2E Protected', $urls['protected'] ),
 	'password'                    => sdm_e2e_item( 'E2E Password', $urls['public'], array(), array( 'post_password' => 'e2e-pass' ) ),
+	//A numeric password (a loose comparison also accepted "1e3" and "1000.0") and one with quotes (WordPress adds slashes to the request data).
+	'password_numeric'            => sdm_e2e_item( 'E2E Numeric Password', $urls['public'], array(), array( 'post_password' => '1000' ) ),
+	'password_quotes'             => sdm_e2e_item( 'E2E Password With Quotes', $urls['public'], array(), array( 'post_password' => 'e2e\'s "pass"' ) ),
 	'draft'                       => sdm_e2e_item( 'E2E Draft', $urls['public'], array(), array( 'post_status' => 'draft' ) ),
 	'private'                     => sdm_e2e_item( 'E2E Private', $urls['public'], array(), array( 'post_status' => 'private' ) ),
 	'no_file'                     => sdm_e2e_item( 'E2E No File', '' ),

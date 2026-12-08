@@ -28,7 +28,8 @@ function handle_sdm_download_via_direct_post() {
 		//Check download password (if applicable for this download)
 		$post_pass   = $post_object->post_password; // Get post password
 		if ( ! empty( $post_pass ) ) {//This download item has a password. So validate the password.
-			$pass_val = isset($_REQUEST['pass_text']) ? $_REQUEST['pass_text'] : '';
+			// WordPress adds slashes to request data, but the post password is stored without them.
+			$pass_val = isset( $_REQUEST['pass_text'] ) && is_string( $_REQUEST['pass_text'] ) ? wp_unslash( $_REQUEST['pass_text'] ) : '';
 			if ( empty( $pass_val ) ) {//No password was submitted with the download request.
 				do_action( 'sdm_process_download_request_no_password' );
 
@@ -40,7 +41,8 @@ function handle_sdm_download_via_direct_post() {
 				$error_msg  .= '</p>';
 				wp_die( $error_msg );
 			}
-			if ( $post_pass != $pass_val ) {
+			// Strict, constant-time comparison. A loose comparison (!=) treats numeric strings as numbers, so a password like "1000" also accepted "1e3".
+			if ( ! hash_equals( (string) $post_pass, $pass_val ) ) {
 				//Incorrect password submitted.
 				do_action( 'sdm_process_download_request_incorrect_password' );
 

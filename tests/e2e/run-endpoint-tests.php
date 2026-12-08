@@ -380,6 +380,24 @@ function run_password_tests( $ids, $urls ) {
 	$response = http_request( 'POST', '/?sdm_process_download=1&download_id=' . $ids['password'], array( 'pass_text' => 'e2e-pass' ) );
 	check( 'The password can be sent with a POST request', is_redirect_to( $response, $urls['public'] ), response_text( $response ) );
 	check( 'The downloads with the right password are logged', log_count( $ids['password'] ) === $before + 2 );
+
+	//The password is compared as a string: a loose comparison (!=) compared numeric strings as numbers.
+	$response = download( $ids['password_numeric'], array( 'pass_text' => '1000' ) );
+	check( 'A numeric password works', is_redirect_to( $response, $urls['public'] ), response_text( $response ) );
+	foreach ( array( '1e3', '1000.0', '01000', ' 1000' ) as $same_number ) {
+		$response = download( $ids['password_numeric'], array( 'pass_text' => $same_number ) );
+		check( "The numeric password 1000 doesn't accept \"{$same_number}\"", contains( $response['body'], 'Incorrect password' ) && '' === $response['location'], response_text( $response ) );
+	}
+
+	//WordPress adds slashes to the request data; the password is saved without them.
+	$response = http_request( 'POST', '/?sdm_process_download=1&download_id=' . $ids['password_quotes'], array( 'pass_text' => 'e2e\'s "pass"' ) );
+	check( 'A password with quotes works', is_redirect_to( $response, $urls['public'] ), response_text( $response ) );
+	$response = download( $ids['password_quotes'], array( 'pass_text' => 'e2e\\\'s \\"pass\\"' ) );
+	check( "The slashed form of a password with quotes isn't accepted", contains( $response['body'], 'Incorrect password' ) && '' === $response['location'], response_text( $response ) );
+
+	//An array instead of a string (pass_text[]=...) is treated as no password, without a PHP warning.
+	$response = download( $ids['password'], array( 'pass_text' => array( 'e2e-pass' ) ) );
+	check( 'A password sent as an array is refused', contains( $response['body'], 'This download requires a password' ) && '' === $response['location'], response_text( $response ) );
 }
 
 function run_logged_in_only_tests( $ids, $urls ) {

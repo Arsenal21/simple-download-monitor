@@ -211,7 +211,14 @@ function sdm_create_counter_shortcode( $atts ) {
 	if ( preg_match( '/^all$/i', $id ) ) {
 		$db_count = sdm_get_download_count_for_all_posts();
 	} else {
-		$db_count = sdm_get_download_count_for_post( $id );
+		// Show the count only for a download item the visitor can access (not a draft, private item or another post type).
+		// Note: get_post( 0 ) would return the current page's post, so a non-numeric ID is checked as no item.
+		$post_id      = absint( $id );
+		$availability = sdm_check_if_download_item_available( $post_id ? get_post( $post_id ) : null );
+		if ( empty( $availability['success'] ) ) {
+			return '';
+		}
+		$db_count = sdm_get_download_count_for_post( $post_id );
 	}
 
 	// Set string for singular/plural results

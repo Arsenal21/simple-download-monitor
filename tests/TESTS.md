@@ -55,6 +55,10 @@ The site is in `/tmp/e2e-site`, and a "canary" file is in `/tmp`, outside the we
 
 **Password protected items**
 - Without the password or with a wrong one: an error and no log entry. The right password works with GET and POST (the form) and is logged.
+- The password is compared as a string (security report of December 2026; the loose `!=` compared numeric strings as numbers):
+  the numeric password `1000` works, and `1e3`, `1000.0`, `01000` and ` 1000` are refused.
+- A password with quotes works (WordPress adds slashes to the request data; it never matched before); its slashed form is refused.
+- A password sent as an array (`pass_text[]=...`) is refused as no password, without a PHP warning.
 
 **Only logged-in users can download**
 - A visitor is asked to log in (with a link to the login page from the settings) and isn't logged; an item that allows anonymous
@@ -192,6 +196,8 @@ ipwhois.app, rate-limited its free use with HTTP 429 and the failure was ignored
 
 **Other shortcodes** (test-more-shortcodes.php)
 - `[sdm_download_counter]`: no ID (error), the count with the offset, "Download" for one, `id="all"`.
+  Nothing is shown for a draft, private or pending item (security report of December 2026), unless the user can edit it or
+  "Allow downloads of unpublished items" is on; nothing for a page, an ID that doesn't exist, or a non-numeric ID (not the current post's count).
 - `[sdm_show_dl_from_category]`: no category or both slug and ID (errors), by slug and by ID (only published items of the category),
   an empty category, the pagination (must be a number; one page is shown).
 - `[sdm_show_all_dl]`: every published item; the empty string that WordPress 6.0 to 6.4 pass without attributes works.

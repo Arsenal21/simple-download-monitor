@@ -50,6 +50,54 @@ class Test_More_Shortcodes extends WP_UnitTestCase {
 		$this->assertStringContainsString( '<span class="sdm_count_number">33</span>', $output );
 	}
 
+	/**
+	 * The counter of an unpublished item showed its count to visitors (security report of December 2026).
+	 */
+	public function test_the_counter_shows_nothing_for_an_unpublished_item() {
+		foreach ( array( 'draft', 'private', 'pending' ) as $status ) {
+			$id = $this->create_item( 'Unpublished ' . $status, array(), $status );
+			$this->add_log_entries( $id, 2 );
+
+			$this->assertSame( '', do_shortcode( '[sdm_download_counter id="' . $id . '"]' ), "A {$status} item" );
+		}
+	}
+
+	public function test_the_counter_shows_an_unpublished_item_to_a_user_who_can_edit_it() {
+		$id = $this->create_item( 'Draft for the admin', array(), 'draft' );
+		$this->add_log_entries( $id, 2 );
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+
+		$this->assertStringContainsString( '<span class="sdm_count_number">2</span>', do_shortcode( '[sdm_download_counter id="' . $id . '"]' ) );
+	}
+
+	public function test_the_counter_shows_an_unpublished_item_when_downloads_of_unpublished_items_are_allowed() {
+		$id = $this->create_item( 'Draft allowed', array(), 'draft' );
+		$this->add_log_entries( $id, 2 );
+		update_option( 'sdm_downloads_options', array( 'general_allow_downloads_of_unpublished_items' => '1' ) );
+
+		$output = do_shortcode( '[sdm_download_counter id="' . $id . '"]' );
+		delete_option( 'sdm_downloads_options' );
+
+		$this->assertStringContainsString( '<span class="sdm_count_number">2</span>', $output );
+	}
+
+	public function test_the_counter_shows_nothing_for_an_id_that_is_not_a_download_item() {
+		$page_id = self::factory()->post->create( array( 'post_type' => 'page' ) );
+		$this->add_log_entries( $page_id, 2 );
+
+		$this->assertSame( '', do_shortcode( '[sdm_download_counter id="' . $page_id . '"]' ), 'A page' );
+		$this->assertSame( '', do_shortcode( '[sdm_download_counter id="999999"]' ), 'An ID that does not exist' );
+
+		// get_post( 0 ) returns the current post: a non-numeric ID must not show the count of the item being viewed.
+		$id = $this->create_item( 'Current item' );
+		$this->add_log_entries( $id, 2 );
+		$GLOBALS['post'] = get_post( $id );
+		$output          = do_shortcode( '[sdm_download_counter id="abc"]' );
+		unset( $GLOBALS['post'] );
+
+		$this->assertSame( '', $output, 'A non-numeric ID' );
+	}
+
 	// ---------------------------------------------------------------------------------------------
 	// [sdm_show_dl_from_category] and [sdm_show_all_dl]
 	// ---------------------------------------------------------------------------------------------

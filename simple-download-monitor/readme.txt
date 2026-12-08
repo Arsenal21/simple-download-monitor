@@ -226,6 +226,10 @@ Yes
 
 == Changelog ==
 
+= WIP 4.1.8 =
+- The [sdm_download_counter] shortcode no longer shows the download count of a download item that isn't available to the visitor (such as a draft or private item), or of an ID that isn't a download item.
+- Download passwords are now compared exactly as entered. Passwords that contain quotes or backslashes now work.
+
 = 4.1.7 =
 - Fixed missing country names in the download logs. The country lookup now uses ipwho.is over HTTPS (so the visitor's IP address is no longer sent unencrypted), caches results, is only done for downloads that are logged, skips private and local network IP addresses, logs failures to the debug log, and can be customized with the "sdm_ip_info" filter.
 - The values shown in the download logs table (such as the country, user agent and referrer) are now escaped.
