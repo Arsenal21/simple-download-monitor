@@ -71,10 +71,7 @@ class SDM_Protected_Download_Request_Handler
 		}
 		// Close current session, if requested.
 		// Write headers to browser...
-		header("Pragma: public");
-		header("Expires: 0");
-		header("Cache-Control: must-revalidate, post-check=0, pre-check=0");
-		header("Cache-Control: public");
+		sdm_send_no_cache_download_headers();
 		header("Content-Description: File Transfer");
 		$mimetype = SDM_Utils_File_System_Related::dl_file_type($file_path);
 		header("Content-Type: " . $mimetype);

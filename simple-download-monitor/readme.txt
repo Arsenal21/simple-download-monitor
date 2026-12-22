@@ -229,6 +229,8 @@ Yes
 = WIP 4.1.8 =
 - The [sdm_download_counter] shortcode no longer shows the download count of a download item that isn't available to the visitor (such as a draft or private item), or of an ID that isn't a download item.
 - Download passwords are now compared exactly as entered. Passwords that contain quotes or backslashes now work.
+- Files sent by the plugin (PHP dispatch and Enhanced File Protection) now use "no-store" caching headers, so they aren't stored by shared caches such as Nginx, Varnish or a CDN.
+- Refused downloads now return the correct HTTP status code instead of 500: 403 for a missing or incorrect password, a visitor who isn't logged in, an item that isn't available to the visitor, or access refused by Simple Membership or WP eMember; 404 for an incorrect download item ID.
 
 = 4.1.7 =
 - Fixed missing country names in the download logs. The country lookup now uses ipwho.is over HTTPS (so the visitor's IP address is no longer sent unencrypted), caches results, is only done for downloads that are logged, skips private and local network IP addresses, logs failures to the debug log, and can be customized with the "sdm_ip_info" filter.

@@ -924,24 +924,38 @@ function sdm_is_downloads_of_unpublished_items_allowed() {
 function sdm_check_if_download_item_available($post_object) {
     $message = '';
     $success = true;
+    $status  = 200; // HTTP status code to use when the download is refused.
 
     if ( empty($post_object) || $post_object->post_type != 'sdm_downloads' ) {
         $message = __( 'Error! Incorrect download item id.', 'simple-download-monitor' );
         $success  = false;
+        $status   = 404;
     } else if ( ! sdm_is_download_item_viewable( $post_object ) ) {
         $message =  __( 'Error! This download item is not available! It may be unpublished, private, or you may not have permission to view it.', 'simple-download-monitor' );
         $success  = false;
+        $status   = 403;
     }
 
-    return compact( 'success', 'message' );
+    return compact( 'success', 'message', 'status' );
 }
 
 function sdm_check_and_die_if_download_unavailable($post_object){
     $result = sdm_check_if_download_item_available($post_object);
 
     if ( empty($result['success']) ){
-        wp_die($result['message']);
+        wp_die($result['message'], '', array( 'response' => $result['status'] ));
     }
+}
+
+/**
+ * Sends the caching headers for a file download, so the file isn't stored by the browser or a shared cache (proxy, CDN).
+ *
+ * @return void
+ */
+function sdm_send_no_cache_download_headers() {
+	header( 'Cache-Control: private, no-store, no-cache, must-revalidate, max-age=0' );
+	header( 'Pragma: no-cache' );
+	header( 'Expires: 0' );
 }
 
 function sdm_download_unavailable_msg_box( $msg ) {

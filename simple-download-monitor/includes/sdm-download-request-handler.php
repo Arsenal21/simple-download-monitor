@@ -9,7 +9,7 @@ function handle_sdm_download_via_direct_post() {
 		global $wpdb;
 		$download_id = isset( $_REQUEST['download_id'] ) ? absint( $_REQUEST['download_id'] ) : 0;
 		if ( ! $download_id ) {
-			wp_die( __( 'Error! Incorrect download item id.', 'simple-download-monitor' ) );
+			wp_die( __( 'Error! Incorrect download item id.', 'simple-download-monitor' ), '', array( 'response' => 404 ) );
 		}
 
 		$post_object = get_post( $download_id ); // Get post object
@@ -39,14 +39,14 @@ function handle_sdm_download_via_direct_post() {
 				$error_msg  .= '<a href="' . $dl_post_url . '">' . __( 'Click here', 'simple-download-monitor' ) . '</a>';
 				$error_msg  .= __( ' and enter a valid password for this item', 'simple-download-monitor' );
 				$error_msg  .= '</p>';
-				wp_die( $error_msg );
+				wp_die( $error_msg, '', array( 'response' => 403 ) );
 			}
 			// Strict, constant-time comparison. A loose comparison (!=) treats numeric strings as numbers, so a password like "1000" also accepted "1e3".
 			if ( ! hash_equals( (string) $post_pass, $pass_val ) ) {
 				//Incorrect password submitted.
 				do_action( 'sdm_process_download_request_incorrect_password' );
 
-				wp_die( __( 'Error! Incorrect password. This download requires a valid password.', 'simple-download-monitor' ) );
+				wp_die( __( 'Error! Incorrect password. This download requires a valid password.', 'simple-download-monitor' ), '', array( 'response' => 403 ) );
 			} else {
 				//Password is valid. Go ahead with the download
 			}
@@ -106,7 +106,7 @@ function handle_sdm_download_via_direct_post() {
 					$tpl      = __( '__Click here__ to go to login page.', 'simple-download-monitor' );
 					$loginMsg = preg_replace( '/__(.*)__/', ' <a href="' . $login_page_url . '">$1</a> $2', $tpl );
 				}
-				wp_die( __( 'You need to be logged in to download this file.', 'simple-download-monitor' ) . $loginMsg );
+				wp_die( __( 'You need to be logged in to download this file.', 'simple-download-monitor' ) . $loginMsg, '', array( 'response' => 403 ) );
 			}
 		}
 
@@ -256,9 +256,7 @@ function sdm_dispatch_file( $filename ) {
 	header( 'Content-Description: File Transfer' );
 	header( 'Content-Type: application/octet-stream' ); // http://stackoverflow.com/a/20509354
 	header( 'Content-Disposition: attachment; filename="' . basename( $filename ) . '"' );
-	header( 'Expires: 0' );
-	header( 'Cache-Control: must-revalidate' );
-	header( 'Pragma: public' );
+	sdm_send_no_cache_download_headers();
 	header( 'Content-Length: ' . filesize( $filename ) );
 
 	ob_end_clean();

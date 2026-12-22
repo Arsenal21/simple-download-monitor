@@ -61,7 +61,7 @@ class SDM_eMember_Integration {
 
 	public function check_download_process( $dl_id, $dl_link ) {
 		if ( ! $this->is_download_permitted( $dl_id ) ) {
-			wp_die( $this->error_msg );
+			wp_die( $this->error_msg, '', array( 'response' => 403 ) );
 		}
 	}
 
