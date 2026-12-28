@@ -219,6 +219,52 @@ class Test_Stats_And_Counts extends WP_UnitTestCase {
 	}
 
 	// ---------------------------------------------------------------------------------------------
+	// The Downloads column of the admin downloads list
+	// ---------------------------------------------------------------------------------------------
+
+	/**
+	 * The column showed only the number of logged downloads: the count offset was ignored.
+	 *
+	 * @dataProvider data_downloads_column
+	 */
+	public function test_the_downloads_column_adds_the_count_offset( $count_offset, $expected ) {
+		$id = $this->create_item( $count_offset );
+		$this->add_log_entry( array( 'post_id' => $id ) );
+		$this->add_log_entry( array( 'post_id' => $id ) );
+		$this->add_log_entry( array( 'post_id' => $id + 1000 ) ); // Another item.
+
+		$this->assertSame( '<p class="sdm_downloads_count">' . $expected . '</p>', $this->downloads_column( $id ) );
+	}
+
+	public static function data_downloads_column() {
+		return array(
+			'positive offset'                => array( 402, '404 (2 logged)' ),
+			'negative offset'                => array( -1, '1 (2 logged)' ),
+			'negative offset, total is zero' => array( -2, '0 (2 logged)' ),
+			'zero offset'                    => array( 0, '2' ),
+			'empty offset'                   => array( '', '2' ),
+		);
+	}
+
+	public function test_the_downloads_column_of_an_item_that_never_had_an_offset() {
+		$id = self::factory()->post->create( array( 'post_type' => 'sdm_downloads' ) );
+		$this->add_log_entry( array( 'post_id' => $id ) );
+
+		$this->assertSame( '<p class="sdm_downloads_count">1</p>', $this->downloads_column( $id ) );
+	}
+
+	public function test_the_downloads_column_runs_one_count_query() {
+		global $wpdb;
+		$id = $this->create_item( 5 );
+		get_post_meta( $id ); // The admin list has the post meta in the cache already.
+
+		$queries_before = $wpdb->num_queries;
+		$this->downloads_column( $id );
+
+		$this->assertSame( 1, $wpdb->num_queries - $queries_before );
+	}
+
+	// ---------------------------------------------------------------------------------------------
 	// CSV export (the Export tab of the Logs page)
 	// ---------------------------------------------------------------------------------------------
 
@@ -305,6 +351,12 @@ class Test_Stats_And_Counts extends WP_UnitTestCase {
 		$id = self::factory()->post->create( array( 'post_type' => 'sdm_downloads' ) );
 		update_post_meta( $id, 'sdm_count_offset', $count_offset );
 		return $id;
+	}
+
+	private function downloads_column( $id ) {
+		ob_start();
+		sdm_downloads_columns_content( 'sdm_downloads_count', $id );
+		return ob_get_clean();
 	}
 
 	/**

@@ -215,7 +215,7 @@ class SDM_Admin_Edit_Download {
 		esc_html_e( 'Offset Count: ', 'simple-download-monitor' );
 		echo '<br />';
 		echo ' <input type="text" size="10" name="sdm_count_offset" value="' . esc_attr( $value ) . '" />';
-		echo '<p class="description">' . esc_html__( 'Enter any positive or negative numerical value; to offset the download count shown to the visitors (when using the download counter shortcode).', 'simple-download-monitor' ) . '</p>';
+		echo '<p class="description">' . esc_html__( 'Enter a positive or negative whole number to offset the download count. It is added to the count shown to the visitors (for example, by the download counter shortcode) and to the count in the Downloads column of the admin downloads list.', 'simple-download-monitor' ) . '</p>';
 		echo '</div>';
 
 		echo '<br />';

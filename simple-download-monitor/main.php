@@ -1140,7 +1140,15 @@ function sdm_downloads_columns_content( $column_name, $post_ID ) {
 	}
 	if ( $column_name == 'sdm_downloads_count' ) {
 		global $wpdb;
-		$wpdb->get_results( $wpdb->prepare( 'SELECT * FROM ' . $wpdb->prefix . 'sdm_downloads WHERE post_id=%s', $post_ID ) );
-		echo '<p class="sdm_downloads_count">' . esc_html( $wpdb->num_rows ) . '</p>';
+		$logged_count = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM ' . $wpdb->prefix . 'sdm_downloads WHERE post_id=%s', $post_ID ) );
+		$count_offset = (int) get_post_meta( $post_ID, 'sdm_count_offset', true );
+
+		$count_text = $logged_count;
+		if ( $count_offset !== 0 ) {
+			// The total is the same as sdm_get_download_count_for_post(), which isn't called here because it would run the count query again.
+			/* translators: 1: total download count (logged downloads + count offset), 2: number of logged downloads */
+			$count_text = sprintf( __( '%1$d (%2$d logged)', 'simple-download-monitor' ), $logged_count + $count_offset, $logged_count );
+		}
+		echo '<p class="sdm_downloads_count">' . esc_html( $count_text ) . '</p>';
 	}
 }

@@ -231,6 +231,7 @@ Yes
 - Download passwords are now compared exactly as entered. Passwords that contain quotes or backslashes now work.
 - Files sent by the plugin (PHP dispatch and Enhanced File Protection) now use "no-store" caching headers, so they aren't stored by shared caches such as Nginx, Varnish or a CDN.
 - Refused downloads now return the correct HTTP status code instead of 500: 403 for a missing or incorrect password, a visitor who isn't logged in, an item that isn't available to the visitor, or access refused by Simple Membership or WP eMember; 404 for an incorrect download item ID.
+- The Downloads column of the admin downloads list now includes the item's count offset, with the number of logged downloads shown beside it.
 
 = 4.1.7 =
 - Fixed missing country names in the download logs. The country lookup now uses ipwho.is over HTTPS (so the visitor's IP address is no longer sent unencrypted), caches results, is only done for downloads that are logged, skips private and local network IP addresses, logs failures to the debug log, and can be customized with the "sdm_ip_info" filter.

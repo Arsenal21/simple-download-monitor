@@ -171,6 +171,8 @@ The WordPress test library skips the `ajax` test group, so the handler is called
   the date range and the download ID filter; no downloads in the range.
 - The date check (valid dates, leap day, invalid values); every date of a range is checked.
 - The download count of an item adds its count offset; the total count adds the offsets of all the items.
+- The Downloads column of the admin downloads list: the total with the logged count beside it for a positive or negative offset
+  (`404 (2 logged)`), only the logged count without an offset (0, empty or never saved); one count query per row.
 - The CSV export (Export tab): a column name for every value, the entries of the date range newest first, and values that start
   with `=`, `+`, `-`, `@` (a spreadsheet formula) get a `'` in front.
 
