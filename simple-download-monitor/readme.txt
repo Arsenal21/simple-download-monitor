@@ -232,6 +232,8 @@ Yes
 - Files sent by the plugin (PHP dispatch and Enhanced File Protection) now use "no-store" caching headers, so they aren't stored by shared caches such as Nginx, Varnish or a CDN.
 - Refused downloads now return the correct HTTP status code instead of 500: 403 for a missing or incorrect password, a visitor who isn't logged in, an item that isn't available to the visitor, or access refused by Simple Membership or WP eMember; 404 for an incorrect download item ID.
 - The Downloads column of the admin downloads list now includes the item's count offset, with the number of logged downloads shown beside it.
+- The Stats page now has a category filter (child categories are included). With a category selected, the Top Downloads tab lists all of its items, including those without downloads in the date range.
+- The Stats page now has an "Export to CSV" button that exports the total downloads of each item for the selected date range, category and download IDs.
 
 = 4.1.7 =
 - Fixed missing country names in the download logs. The country lookup now uses ipwho.is over HTTPS (so the visitor's IP address is no longer sent unencrypted), caches results, is only done for downloads that are logged, skips private and local network IP addresses, logs failures to the debug log, and can be customized with the "sdm_ip_info" filter.

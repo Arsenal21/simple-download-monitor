@@ -556,24 +556,12 @@ function sdm_create_stats_page() {
 	wp_enqueue_script( 'jquery-ui-datepicker' );
 	wp_enqueue_style( 'sdm_jquery_ui_style' );
 
-	if ( isset( $_POST['sdm_stats_start_date'] ) ) {
-		$start_date = sanitize_text_field( $_POST['sdm_stats_start_date'] );
-	} else {
-		// default start date is 30 days back
-		$start_date = date( 'Y-m-d', time() - 60 * 60 * 24 * 30 );
-	}
-
-	if ( isset( $_POST['sdm_stats_end_date'] ) ) {
-		$end_date = sanitize_text_field( $_POST['sdm_stats_end_date'] );
-	} else {
-		$end_date = date( 'Y-m-d', time() );
-	}
-
-	$dl_ids = isset( $_POST['sdm_stats_dl_ids'] ) ? sanitize_text_field($_POST['sdm_stats_dl_ids']) : '';
-	$dl_ids_arr = !empty( $dl_ids ) ? explode(',', $dl_ids ) : array();
-    $dl_ids_arr = array_map('intval', $dl_ids_arr ); // Convert to integers.
-    $dl_ids_arr = array_filter( $dl_ids_arr ); // Remove empty items
-	$dl_ids = implode( ', ', $dl_ids_arr );
+	$filters     = sdm_get_stats_filters_from_request();
+	$start_date  = $filters['start_date'];
+	$end_date    = $filters['end_date'];
+	$category_id = $filters['category_id'];
+	$dl_ids      = implode( ', ', $filters['entered_ids'] );
+	$dl_ids_arr  = $filters['ids']; // Empty only when there is no category or IDs filter.
 
 	if ( isset( $_REQUEST['sdm_active_tab'] ) && ! empty( $_REQUEST['sdm_active_tab'] ) ) {
 		$active_tab = sanitize_text_field( $_REQUEST['sdm_active_tab'] );
@@ -633,6 +621,35 @@ function sdm_create_stats_page() {
                             </tr>
                             <tr>
                                 <th>
+                                    <label for="sdm_stats_category"><?php esc_html_e( 'Category', 'simple-download-monitor' ); ?></label>
+                                </th>
+                                <td>
+                                    <?php
+                                    $category_dropdown = wp_dropdown_categories(
+                                        array(
+                                            'taxonomy'        => 'sdm_categories',
+                                            'name'            => 'sdm_stats_category',
+                                            'id'              => 'sdm_stats_category',
+                                            'show_option_all' => __( 'All Categories', 'simple-download-monitor' ),
+                                            'selected'        => $category_id,
+                                            'orderby'         => 'name',
+                                            'hierarchical'    => true,
+                                            'hide_empty'      => false,
+                                            'hide_if_empty'   => true,
+                                            'echo'            => false,
+                                        )
+                                    );
+                                    if ( empty( $category_dropdown ) ) {
+                                        // There are no categories yet.
+                                        $category_dropdown = '<select name="sdm_stats_category" id="sdm_stats_category"><option value="0">' . esc_html__( 'All Categories', 'simple-download-monitor' ) . '</option></select>';
+                                    }
+                                    echo $category_dropdown; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- HTML from wp_dropdown_categories().
+                                    ?>
+                                    <p class="description"><?php esc_html_e( 'Show the stats of the downloads in this category and its child categories. If you also enter Download IDs, only the items that match both are included.', 'simple-download-monitor' ); ?></p>
+                                </td>
+                            </tr>
+                            <tr>
+                                <th>
                                     <label><?php esc_html_e( 'Download ID(s)', 'simple-download-monitor' ); ?></label>
                                 </th>
                                 <td>
@@ -646,6 +663,9 @@ function sdm_create_stats_page() {
                    </div>
                         <div class="submit">
                             <input type="submit" class="button-primary" value="<?php esc_html_e( 'View Stats', 'simple-download-monitor' ); ?>">
+                            <?php // Keep this button after "View Stats": pressing Enter in a field uses the first submit button. ?>
+                            <input type="submit" class="button" name="sdm_export_stats" value="<?php esc_attr_e( 'Export to CSV', 'simple-download-monitor' ); ?>">
+                            <?php wp_nonce_field( 'sdm_export_stats', 'sdm_export_stats_nonce' ); ?>
                         </div>
                     </form>
                 </div>
@@ -659,7 +679,7 @@ function sdm_create_stats_page() {
 			<a href="edit.php?post_type=sdm_downloads&page=stats&sdm_active_tab=userList" href="" class="nav-tab<?php echo ( $active_tab === 'userList' ? ' nav-tab-active' : '' ); ?>" data-tab-name="userList"><?php esc_html_e( 'Downloads by User', 'simple-download-monitor' ); ?></a>
 			<a href="edit.php?post_type=sdm_downloads&page=stats&sdm_active_tab=topDownloads" href="" class="nav-tab<?php echo ( $active_tab === 'topDownloads' ? ' nav-tab-active' : '' ); ?>" data-tab-name="topDownloads"><?php esc_html_e( 'Top Downloads', 'simple-download-monitor' ); ?></a>
 			</div>
-			<div class="sdm-tabs-content-wrapper" style="height: 500px;margin-top: 10px;">
+			<div class="sdm-tabs-content-wrapper" style="min-height: 500px;margin-top: 10px;">
 			<div data-tab-name="datechart" class="sdm-tab"<?php echo ( $active_tab === 'datechart' ? '' : ' style="display:none;"' ); ?>>
 				<div id="downloads_chart" style="width: auto; max-width: 700px"></div>
 			</div>
@@ -803,7 +823,12 @@ function sdm_create_stats_page() {
                         </thead>
                         <tbody>
                         <?php
-                        $downloads_by_count = sdm_get_top_downloads_by_count( $start_date, $end_date, $dl_ids_arr, 15 );
+                        if ( $category_id ) {
+                            // Every item of the category, with the same totals as the CSV export.
+                            $downloads_by_count = sdm_get_download_totals_by_item( $start_date, $end_date, $dl_ids_arr );
+                        } else {
+                            $downloads_by_count = sdm_get_top_downloads_by_count( $start_date, $end_date, $dl_ids_arr, 15 );
+                        }
                         foreach ( $downloads_by_count as $item ) {
                             ?>
                             <tr>

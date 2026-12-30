@@ -176,6 +176,17 @@ The WordPress test library skips the `ajax` test group, so the handler is called
 - The CSV export (Export tab): a column name for every value, the entries of the date range newest first, and values that start
   with `=`, `+`, `-`, `@` (a spreadsheet formula) get a `'` in front.
 
+**Stats page: category filter and CSV export** (test-stats-category-export.php)
+- The IDs filter: no filter, only IDs, a category with its child categories (unpublished items too, not trashed ones), a category and
+  IDs (only the items in both). An empty category or no overlap gives no results in every stats function, not the stats of all items.
+- The submitted form: the values, the defaults, and an invalid category (the same as "All Categories").
+- The totals of each item: all the items of a category (more than 15), 0 for an item without downloads in the range, sorted by total
+  and title; without a filter, only the items with downloads in the range.
+- The CSV rows: the columns, items with the same title in separate rows, the current title (the last logged one for a deleted item),
+  an ID without an item and log entries is skipped, categories as plain text, formulas made safe.
+- The export is refused with a wrong nonce and for a user without the plugin's admin permission; an invalid date shows a notice.
+- Not covered: the page's HTML and the sent file (the headers and `exit`).
+
 **Delete all data and Reset Debug Log** (test-delete-data.php, the AJAX buttons of the settings page)
 - Delete all data deletes the download items (not other posts), the settings, the debug log and its file name prefix, unregisters
   the post type and the taxonomies, drops the logs table (the test stops that query) and deactivates the plugin.

@@ -187,6 +187,26 @@ function sdm_admin_init_time_tasks() {
 			);
 		}
 	}
+
+	// Export the stats to CSV (the Stats page)
+	if ( isset( $_POST['sdm_export_stats'] ) ) {
+		check_admin_referer( 'sdm_export_stats', 'sdm_export_stats_nonce' );
+
+		$filters = sdm_get_stats_filters_from_request();
+
+		if ( sdm_validate_date_field( array( $filters['start_date'], $filters['end_date'] ) ) ) {
+			sdm_export_stats_to_csv( $filters['start_date'], $filters['end_date'], $filters['ids'] );
+		} else {
+			add_action(
+				'admin_notices',
+				function() {
+					echo '<div id="message" class="error"><p>';
+					esc_html_e( 'Please select a valid date range.', 'simple-download-monitor' );
+					echo '</p></div>';
+				}
+			);
+		}
+	}
 }
 
 function sdm_wp_time_tasks() {
