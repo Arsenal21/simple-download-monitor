@@ -61,7 +61,8 @@ document.addEventListener('DOMContentLoaded', function () {
         );
         const csvContent = [headers, ...rows].join('\n');
 
-        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+        // The UTF-8 byte order mark (\uFEFF): without it, Excel can show accented and other non-English characters incorrectly.
+        const blob = new Blob(['\uFEFF' + csvContent], { type: 'text/csv;charset=utf-8;' });
 
         // Create a temporary link element to trigger the download
         const link = document.createElement('a');

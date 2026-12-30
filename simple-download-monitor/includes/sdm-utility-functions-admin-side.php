@@ -8,6 +8,8 @@ function sdm_export_download_logs_to_csv( $start_date, $end_date ) {
 	header( 'Expires: 0' );
 
 	$fp = fopen( 'php://output', 'w' );
+	// The UTF-8 byte order mark: without it, Excel can show accented and other non-English characters incorrectly.
+	fwrite( $fp, "\xEF\xBB\xBF" );
 
 	foreach ( sdm_get_download_logs_csv_rows( $start_date, $end_date ) as $row ) {
 		fputcsv( $fp, $row );
@@ -530,6 +532,8 @@ function sdm_export_stats_to_csv( $start_date, $end_date, $ids = array() ) {
 	header( 'Expires: 0' );
 
 	$fp = fopen( 'php://output', 'w' );
+	// The UTF-8 byte order mark: without it, Excel can show accented and other non-English characters incorrectly.
+	fwrite( $fp, "\xEF\xBB\xBF" );
 	foreach ( $rows as $row ) {
 		// The escape character is given because PHP 8.4 shows a deprecation notice without it.
 		fputcsv( $fp, $row, ',', '"', '' );
